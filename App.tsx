@@ -109,7 +109,7 @@ function Home() {
         {cats.map(c => {
           const q = total(entriesOf(data!, c.id, year)), ink = { color: c.ink };
           return (
-            <Pressable key={c.id} accessibilityRole="button" accessibilityLabel={`${c.name}, ${fmt(q)} ${unit(c, q)}. Registrar`} onPress={() => setOpen(c.id)}
+            <Pressable key={c.id} accessibilityRole="button" accessibilityLabel={`${c.name}, ${fmt(q)} ${unit(c, q)}. Registrar`} onPress={() => { setToast(null); setOpen(c.id); }}
               style={({ pressed }) => [s.band, { backgroundColor: c.bg }, pressed && { opacity: 0.8 }]}>
               <View style={s.bandArt}><SvgXml xml={categoryArt(c)} width={140} height={140} /></View>
               <View style={s.bandText}>

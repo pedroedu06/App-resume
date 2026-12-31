@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { Data, daysCounted, daysToRecap, entriesOf, fmt, merge, parseData, parseDay, parseQty, putEntry, setYearTotal, total } from './data';
+import { Data, daysCounted, daysToRecap, entriesOf, fmt, merge, parseData, parseDay, parseQty, putEntry, runStats, setYearTotal, total } from './data';
 
 const empty: Data = { entries: [], cats: [] };
 const gym = (id: string, qty: number, date = '2027-01-02') => ({ id, cat: 'gym', year: 2027, qty, date, at: 1 });
@@ -34,6 +34,13 @@ test('yearly total absorbs dated entries instead of double counting', () => {
   expect(d.entries.length).toBe(2);
   expect(setYearTotal(d, 'gym', 2027, 2)).toEqual({ dated: 3 });
   expect(total(entriesOf(d, 'gym', 2026))).toBe(0);
+});
+test('finds the longest and shortest run, the average and the best month', () => {
+  const run = (id: string, qty: number, date: string) => ({ ...gym(id, qty, date), cat: 'run' });
+  const r = runStats([run('c', 10.55, '2027-03-02'), run('a', 5, '2027-01-07'), run('b', 3.2, '2027-01-09'), run('d', 10.55, '2027-02-01')])!;
+  expect([r.longest.date, r.shortest.date, r.count, fmt(r.average), r.bestMonth]).toEqual(['2027-02-01', '2027-01-09', 4, '7,3', 1]);
+  expect(fmt(10.55, 2)).toBe('10,55');
+  expect(runStats([])).toBeNull();
 });
 test('backup round-trips, merges without duplicates and rejects garbage', () => {
   const d = putEntry(empty, gym('a', 3));

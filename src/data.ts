@@ -4,6 +4,8 @@ export type Data = { entries: Entry[]; cats: CustomCategory[] };
 export type Category = {
   id: string; name: string; one: string; many: string; bg: string; ink: string; pop: string;
   decimal?: boolean; list?: boolean; custom?: boolean;
+  /** Each entry is one event worth comparing (a run), so there is no yearly total to type in. */
+  each?: boolean;
   /** A strong year in this category. Only used to pick the "mode" story. */
   goal?: number; mode?: string;
   fact?: (qty: number, days: number) => string;
@@ -15,9 +17,9 @@ export const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
-/** Brazilian number format, at most one decimal place. */
-export function fmt(n: number): string {
-  const [int, dec] = String(Math.round(n * 10) / 10).split('.');
+/** Brazilian number format, at most one decimal place unless told otherwise. */
+export function fmt(n: number, digits = 1): string {
+  const p = 10 ** digits, [int, dec] = String(Math.round(n * p) / p).split('.');
   return int.replace(/\B(?=(\d{3})+$)/g, '.') + (dec ? ',' + dec : '');
 }
 
@@ -30,6 +32,7 @@ export function parseQty(raw: string): number | null {
 const BUILT_IN: Category[] = [
   { id: 'gym', name: 'Academia', one: 'ida', many: 'idas', bg: '#ff6a45', ink: INK, pop: YELLOW, goal: 150, mode: 'Modo maromba',
     fact: (q, d) => (q >= d ? 'Todo santo dia. Descanso também conta, viu?' : `Uma ida a cada ${fmt(d / q)} dias.`) },
+  { id: 'run', name: 'Corrida', one: 'km', many: 'km', decimal: true, each: true, bg: '#ff9d3d', ink: INK, pop: '#ffffff', goal: 300, mode: 'Modo pé na rua' },
   { id: 'claude', name: 'Trabalho no Claude', one: 'hora', many: 'horas', decimal: true, bg: '#ffb8d2', ink: INK, pop: '#ff6a45', goal: 400, mode: 'Modo IA ligada',
     fact: q => (q >= 24 ? `Dá ${fmt(q / 24)} dias inteiros, sem parar nem para dormir.` : 'Ainda não fechou um dia inteiro. Ano que vem tem mais.') },
   { id: 'valorant', name: 'Valorant', one: 'vitória', many: 'vitórias', bg: '#8f1230', ink: '#ffffff', pop: YELLOW, goal: 150, mode: 'Modo competitivo',
@@ -38,7 +41,7 @@ const BUILT_IN: Category[] = [
     fact: q => `Com até 99 rivais por partida, são até ${fmt(q * 99)} jogadores que ficaram para trás.` },
   { id: 'games', name: 'Jogos zerados', one: 'jogo', many: 'jogos', list: true, bg: '#35cfb4', ink: INK, pop: '#ffffff', goal: 12, mode: 'Modo história' },
 ];
-const EXTRA_COLORS = ['#c9b6ff', '#ff9d3d', '#8ad6ff', '#f4efe4'];
+const EXTRA_COLORS = ['#c9b6ff', '#f0e04a', '#8ad6ff', '#f4efe4'];
 
 export const categories = (data: Data): Category[] => [
   ...BUILT_IN,
@@ -105,6 +108,21 @@ export function parseData(text: string): Data {
 export function merge(a: Data, b: Data): Data {
   const join = <T extends { id: string }>(x: T[], y: T[]) => [...new Map([...x, ...y].map(i => [i.id, i])).values()];
   return { entries: join(a.entries, b.entries), cats: join(a.cats, b.cats) };
+}
+
+export type RunStats = { count: number; average: number; longest: Entry; shortest: Entry; bestMonth: number; bestMonthKm: number };
+/** Ties go to the earliest date. Returns null when there is nothing to compare. */
+export function runStats(list: Entry[]): RunStats | null {
+  const runs = list.filter(e => e.date).sort((a, b) => a.date.localeCompare(b.date) || a.at - b.at);
+  if (!runs.length) return null;
+  const km = Array<number>(12).fill(0);
+  for (const r of runs) km[+r.date.slice(5, 7) - 1] += r.qty;
+  const bestMonthKm = Math.max(...km);
+  return {
+    count: runs.length, average: total(runs) / runs.length,
+    longest: runs.reduce((a, b) => (b.qty > a.qty ? b : a)), shortest: runs.reduce((a, b) => (b.qty < a.qty ? b : a)),
+    bestMonth: km.indexOf(bestMonthKm), bestMonthKm: round(bestMonthKm),
+  };
 }
 
 export function monthlyRecords(data: Data, year: number): number[] {

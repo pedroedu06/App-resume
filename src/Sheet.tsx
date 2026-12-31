@@ -37,17 +37,18 @@ export function EntrySheet({ cat, year, data, commit, onClose, toast }: Common &
   const [mode, setMode] = useState<'one' | 'total'>('one');
   const [editing, setEditing] = useState<Entry | null>(null);
   const [name, setName] = useState('');
-  const [qty, setQty] = useState('1');
+  const [qty, setQty] = useState(cat.each ? '' : '1');
   const [day, setDay] = useState<Day>(firstDay);
   const [date, setDate] = useState('');
   const [error, setError] = useState('');
   const [confirming, setConfirming] = useState(false);
 
   const list = entriesOf(data, cat.id, year).sort((a, b) => b.date.localeCompare(a.date) || b.at - a.at);
+  const start = cat.each ? '' : '1';
   const asText = (n: number) => (n ? String(n).replace('.', ',') : '');
 
   const reset = (m: 'one' | 'total') => {
-    setMode(m); setEditing(null); setName(''); setQty(m === 'total' ? asText(total(list)) : '1'); setDay(firstDay); setDate(''); setError('');
+    setMode(m); setEditing(null); setName(''); setQty(m === 'total' ? asText(total(list)) : start); setDay(firstDay); setDate(''); setError('');
   };
   const edit = (e: Entry) => {
     setMode('one'); setEditing(e); setName(e.name ?? ''); setQty(asText(e.qty)); setDay(e.date ? 'other' : 'none'); setDate(e.date && dayMonth(e.date)); setError('');
@@ -94,12 +95,12 @@ export function EntrySheet({ cat, year, data, commit, onClose, toast }: Common &
 
   return (
     <Frame title={cat.name} onClose={onClose} toast={toast}>
-      {!cat.list && <View style={s.tabs}>
+      {!cat.list && !cat.each && <View style={s.tabs}>
         <Button style={s.tab} kind={mode === 'one' ? 'solid' : 'soft'} selected={mode === 'one'} label="Registrar" onPress={() => reset('one')} />
         <Button style={s.tab} kind={mode === 'total' ? 'solid' : 'soft'} selected={mode === 'total'} label="Total do ano" onPress={() => reset('total')} />
       </View>}
       {cat.list ? <Field label="Nome do jogo" value={name} onChangeText={setName} maxLength={80} />
-        : <Field label={mode === 'total' ? `Total de ${cat.many} em ${year}` : `Quantidade de ${cat.many}`} value={qty} onChangeText={setQty} keyboardType="decimal-pad" selectTextOnFocus />}
+        : <Field label={cat.each ? 'Quantos km você correu' : mode === 'total' ? `Total de ${cat.many} em ${year}` : `Quantidade de ${cat.many}`} value={qty} onChangeText={setQty} keyboardType="decimal-pad" selectTextOnFocus />}
       {mode === 'one' && <View style={s.tabs}>{days.map(([d, label]) => <Button key={d} style={s.tab} kind={day === d ? 'solid' : 'soft'} selected={day === d} label={label} onPress={() => setDay(d)} />)}</View>}
       {mode === 'one' && day === 'other' && <Field label={`Dia e mês de ${year}`} placeholder="05/01" value={date} onChangeText={typeDate} keyboardType="number-pad" maxLength={5} />}
       {mode === 'total' && <Note>O que você já registrou por dia entra nessa conta. Pode ser um número aproximado.</Note>}
@@ -110,7 +111,7 @@ export function EntrySheet({ cat, year, data, commit, onClose, toast }: Common &
         {list.map(e => (
           <View key={e.id} style={s.row}>
             <Pressable accessibilityRole="button" accessibilityHint="Editar" style={s.rowMain} onPress={() => edit(e)}>
-              <Text style={s.rowText}>{cat.list ? e.name : `${fmt(e.qty)} ${unit(cat, e.qty)}`}</Text>
+              <Text style={s.rowText}>{cat.list ? e.name : `${fmt(e.qty, 2)} ${unit(cat, e.qty)}`}</Text>
               <Text style={s.rowDate}>{e.date ? dayMonth(e.date) : 'Sem data, veio do total do ano'}</Text>
             </Pressable>
             <Button kind="plain" label="Apagar" onPress={() => remove(e)} />

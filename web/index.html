@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Retrospectiva do ano</title>
-<meta name="claude:search" content="A personal year tracker with a story-style recap, like Spotify Wrapped. Log gym visits, hours, game wins, finished games and custom categories, or enter a yearly total, then swipe through full-screen recap cards. Bold flat color bands on yellow, in Portuguese. Year in review, habit log.">
+<meta name="claude:search" content="A personal year tracker with a story-style recap, like Spotify Wrapped. Log gym visits, runs in km, hours, game wins, finished games and custom categories, or enter a yearly total, then swipe through full-screen recap cards. Bold flat color bands on yellow, in Portuguese. Year in review, habit log.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Familjen+Grotesk:wght@400;500;700&display=swap">
 <style>
 *{box-sizing:border-box;min-width:0}
@@ -97,7 +97,7 @@ input{width:100%;min-height:52px;border:2px solid #17110b;border-radius:14px;pad
     <svg id="sky" viewBox="0 0 400 340" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
     <h1>Retrospectiva do ano</h1>
     <div class="years"><button id="prev" aria-label="Ano anterior">‹</button><div class="year" id="year"></div><button id="next" aria-label="Próximo ano">›</button></div>
-    <button id="play">Ver minha retrospectiva</button>
+    <button id="play"></button>
     <p id="hint" role="status"></p>
   </header>
   <div id="bands"></div>
@@ -140,7 +140,7 @@ input{width:100%;min-height:52px;border:2px solid #17110b;border-radius:14px;pad
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const fmt = n => Number(n).toLocaleString('pt-BR', {maximumFractionDigits: 1});
+const fmt = (n, d = 1) => Number(n).toLocaleString('pt-BR', {maximumFractionDigits: d});
 const INK = '#17110b';
 const MONTHS = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 const MONTHS_LONG = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
@@ -148,6 +148,7 @@ const MONTHS_LONG = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julh
 // Illustrations share a 200x200 viewBox and take the colors of their category.
 const ART = {
   gym: (a, b) => `<g transform="rotate(-24 100 100)"><rect x="10" y="92" width="180" height="16" rx="8" fill="${b}"/><rect x="34" y="42" width="26" height="116" rx="9" fill="${a}"/><rect x="140" y="42" width="26" height="116" rx="9" fill="${a}"/><rect x="18" y="62" width="18" height="76" rx="7" fill="${a}"/><rect x="164" y="62" width="18" height="76" rx="7" fill="${a}"/><path d="M52 42v116M158 42v116" stroke="${b}" stroke-width="5"/></g>`,
+  run: (a, b) => `<path d="M24 70q2-14 14-10 18 10 34-8 6-6 14 0l40 34q12 9 32 12 22 4 22 24v10H24q-8-32 0-62z" fill="${a}"/><path d="M20 132h160v10q0 12-14 12H34q-14 0-14-12z" fill="${b}"/><path d="M84 84l16-14M98 96l16-14M112 108l16-14" stroke="${b}" stroke-width="7" stroke-linecap="round"/>`,
   claude: (a, b) => `<circle cx="100" cy="100" r="76" fill="${a}"/><circle cx="100" cy="100" r="60" fill="${b}"/>${[0,30,60,90,120,150,180,210,240,270,300,330].map(d => `<rect x="97" y="46" width="6" height="12" fill="${a}" transform="rotate(${d} 100 100)"/>`).join('')}<path d="M100 100V62M100 100l27 16" stroke="${a}" stroke-width="9" stroke-linecap="round"/>`,
   valorant: (a, b) => `<circle cx="100" cy="100" r="58" fill="none" stroke="${a}" stroke-width="13"/><path d="M100 14v56M100 130v56M14 100h56M130 100h56" stroke="${a}" stroke-width="13"/><circle cx="100" cy="100" r="9" fill="${b}"/>`,
   fortnite: (a, b) => `<path d="M100 100V166q0 16 16 16t16-16" fill="none" stroke="${b}" stroke-width="9" stroke-linecap="round"/><path d="M18 102a82 78 0 0 1 164 0q-14-14-27 0-14-14-28 0-13-14-27 0-14-14-27 0-14-14-28 0-13-14-27 0z" fill="${a}"/><path d="M100 24q-26 30-27 78M100 24q26 30 27 78M100 12v12" fill="none" stroke="${b}" stroke-width="5"/>`,
@@ -160,6 +161,8 @@ const art = c => `<svg viewBox="0 0 200 200" aria-hidden="true">${(ART[c.id] || 
 const BUILT_IN = [
   {id: 'gym', name: 'Academia', one: 'ida', many: 'idas', bg: '#ff6a45', ink: INK, pop: '#ffd23f', goal: 150, mode: 'Modo maromba',
     fact: (q, d) => q >= d ? 'Todo santo dia. Descanso também conta, viu?' : `Uma ida a cada ${fmt(d / q)} dias.`},
+  // each: every entry is one run to compare, so there is no yearly total to type in.
+  {id: 'run', name: 'Corrida', one: 'km', many: 'km', decimal: true, each: true, bg: '#ff9d3d', ink: INK, pop: '#fff', goal: 300, mode: 'Modo pé na rua'},
   {id: 'claude', name: 'Trabalho no Claude', one: 'hora', many: 'horas', decimal: true, bg: '#ffb8d2', ink: INK, pop: '#ff6a45', goal: 400, mode: 'Modo IA ligada',
     fact: q => q >= 24 ? `Dá ${fmt(q / 24)} dias inteiros, sem parar nem para dormir.` : 'Ainda não fechou um dia inteiro. Ano que vem tem mais.'},
   {id: 'valorant', name: 'Valorant', one: 'vitória', many: 'vitórias', bg: '#8f1230', ink: '#fff', pop: '#ffd23f', goal: 150, mode: 'Modo competitivo',
@@ -168,7 +171,7 @@ const BUILT_IN = [
     fact: q => `Com até 99 rivais por partida, são até ${fmt(q * 99)} jogadores que ficaram para trás.`},
   {id: 'games', name: 'Jogos zerados', one: 'jogo', many: 'jogos', list: true, bg: '#35cfb4', ink: INK, pop: '#fff', goal: 12, mode: 'Modo história'}
 ];
-const EXTRA = ['#c9b6ff', '#ff9d3d', '#8ad6ff', '#f4efe4'];
+const EXTRA = ['#c9b6ff', '#f0e04a', '#8ad6ff', '#f4efe4'];
 
 let entries = [], custom = [], store = null, ready = false;
 let thisYear = new Date().getFullYear(), year = thisYear;
@@ -196,7 +199,10 @@ function draw() {
   $('year').textContent = year;
   $('next').disabled = year >= new Date().getFullYear();
   const any = entries.some(e => e.year === year);
-  $('play').disabled = !any;
+  // The recap of a year opens on 28 December and stays open.
+  const t = new Date(), wait = Math.max(0, Math.round((Date.UTC(year, 11, 28) - Date.UTC(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5));
+  $('play').textContent = wait ? `Abre em 28/12, ${wait === 1 ? 'falta 1 dia' : `faltam ${wait} dias`}` : 'Ver minha retrospectiva';
+  $('play').disabled = !any || wait > 0;
   $('newcat').disabled = !ready;
   if (ready) $('hint').textContent = any ? '' : 'Toque numa categoria para fazer o primeiro registro do ano.';
   $('bands').innerHTML = cats().map(c => { const q = total(c.id);
@@ -208,25 +214,26 @@ function draw() {
 // --- Entry sheet
 function drawLog() {
   const list = inYear(open).sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.at - a.at), c = cat(open);
-  $('log').innerHTML = list.length ? `<h3>Registros de ${year}</h3>` + list.map(e => `<div class="row"><button class="edit" data-e="${esc(e.id)}">${c.list ? esc(e.name) : fmt(e.qty) + ' ' + esc(unit(c, e.qty))}<small>${e.date ? showDate(e.date) : 'Sem data, veio do total do ano'}</small></button><button data-x="${esc(e.id)}">Apagar</button></div>`).join('') : '';
+  $('log').innerHTML = list.length ? `<h3>Registros de ${year}</h3>` + list.map(e => `<div class="row"><button class="edit" data-e="${esc(e.id)}">${c.list ? esc(e.name) : fmt(e.qty, 2) + ' ' + esc(unit(c, e.qty))}<small>${e.date ? showDate(e.date) : 'Sem data, veio do total do ano'}</small></button><button data-x="${esc(e.id)}">Apagar</button></div>`).join('') : '';
 }
 function setForm(m, entry) {
   const c = cat(open); mode = m; editing = entry || null;
   const isTotal = m === 'total';
-  $('tabs').hidden = !!c.list;
+  $('tabs').hidden = !!(c.list || c.each);
   $('tone').setAttribute('aria-pressed', !isTotal); $('ttotal').setAttribute('aria-pressed', isTotal);
   $('lname').hidden = !c.list; $('lqty').hidden = !!c.list; $('ldate').hidden = isTotal;
-  $('qlabel').textContent = isTotal ? `Total de ${c.many} em ${year}` : `Quantidade de ${c.many}`;
+  $('qlabel').textContent = c.each ? 'Quantos km você correu' : isTotal ? `Total de ${c.many} em ${year}` : `Quantidade de ${c.many}`;
   $('dlabel').textContent = `Data (em branco: ${defaultDate() === iso(new Date()) ? 'hoje' : showDate(defaultDate())})`;
   $('edate').min = `${year}-01-01`; $('edate').max = defaultDate();
   $('ename').value = entry ? entry.name || '' : '';
-  $('eqty').value = entry ? String(entry.qty).replace('.', ',') : isTotal ? (total(open) ? String(total(open)).replace('.', ',') : '') : '1';
+  $('eqty').value = entry ? String(entry.qty).replace('.', ',') : isTotal ? (total(open) ? String(total(open)).replace('.', ',') : '') : c.each ? '' : '1';
   $('edate').value = entry ? entry.date : '';
   $('enote').textContent = isTotal ? 'O que você já registrou por dia entra nessa conta. Pode ser um número aproximado.' : '';
   $('esave').textContent = entry ? 'Salvar alteração' : 'Salvar';
   $('eerr').textContent = '';
 }
 function openSheet(id) {
+  $('toast').hidden = true; // It would cover the save button.
   open = id; const c = cat(id);
   $('stitle').textContent = c.name;
   $('delcat').hidden = !c.custom; $('delcat').textContent = 'Excluir categoria';
@@ -310,11 +317,18 @@ $('tundo').onclick = async () => { const f = undoFn; if (f && await guard($('tun
 // --- Recap
 function stories() {
   const days = daysCounted(), used = cats().map(c => ({c, q: total(c.id)})).filter(x => x.q > 0), out = [];
-  const page = (bg, ink, picture, body) => out.push(`<section class="story${body.includes('<li>') ? ' list' : ''}" style="background:${bg};color:${ink}">${picture}<div class="body">${body}</div></section>`);
+  const page = (bg, ink, picture, body) => out.push(`<section class="story${body.includes('<ul>') ? ' list' : ''}" style="background:${bg};color:${ink}">${picture}<div class="body">${body}</div></section>`);
   const burst = `<svg viewBox="0 0 400 400" aria-hidden="true">${firework(200, 190, 165, '#ff6a45', 24)}${firework(200, 190, 88, '#8f1230', 16)}${firework(80, 60, 50, '#2450e0', 12)}</svg>`;
   page('#ffd23f', INK, burst, `<h2>Seu ${year} em números</h2><p>Bora ver o que você aprontou?</p>`);
   for (const {c, q} of used) {
-    if (c.list) {
+    const runs = c.each ? inYear(c.id).filter(e => e.date).sort((a, b) => a.date.localeCompare(b.date) || a.at - b.at) : [];
+    if (runs.length) {
+      const n = runs.length, km = Array(12).fill(0), day = e => showDate(e.date).slice(0, 5);
+      runs.forEach(e => { km[+e.date.slice(5, 7) - 1] += e.qty; });
+      const most = Math.max(...km), long = runs.reduce((a, b) => b.qty > a.qty ? b : a), short = runs.reduce((a, b) => b.qty < a.qty ? b : a);
+      const rows = n === 1 ? [['Sua corrida, ' + day(long), long.qty, 2]] : [['Maior corrida, ' + day(long), long.qty, 2], ['Menor corrida, ' + day(short), short.qty, 2], ['Média por corrida', q / n, 1], ['Melhor mês, ' + MONTHS_LONG[km.indexOf(most)].toLowerCase(), most, 1]];
+      page(c.bg, c.ink, art(c), `<div class="num ${fmt(q).length > 4 ? 'long' : ''}">${fmt(q)}</div><h2>km em ${n} ${n === 1 ? 'corrida' : 'corridas'}</h2><ul>${rows.map(([k, v, d]) => `<li class="sum"><span>${esc(k)}</span><b>${fmt(v, d)} km</b></li>`).join('')}</ul>`);
+    } else if (c.list) {
       const names = inYear(c.id).map(e => e.name), some = names.slice(0, 6);
       page(c.bg, c.ink, art(c), `<div class="num">${fmt(q)}</div><h2>${q === 1 ? 'jogo zerado' : 'jogos zerados'}</h2><ul>${some.map(n => `<li>${esc(n)}</li>`).join('')}${names.length > 6 ? `<li>e mais ${names.length - 6}</li>` : ''}</ul>`);
     } else {
@@ -329,7 +343,7 @@ function stories() {
     page('#f4efe4', INK, '', `<h2>${MONTHS_LONG[best]} foi o mês mais agitado</h2><p>Quantos registros você fez em cada mês.</p><div class="bars">${per.map((n, i) => `<div class="${i === best ? 'best' : ''}"><span>${MONTHS[i]}</span><i style="width:${n / max * 100}%"></i><span>${n}</span></div>`).join('')}</div>`); }
   const top = used.filter(x => x.c.goal).sort((a, b) => b.q / b.c.goal - a.q / a.c.goal)[0];
   if (top) page(INK, '#ffd23f', art({...top.c, ink: '#ffd23f', pop: '#ff6a45'}), `<p>Seu ${year} foi vivido no</p><h2 style="font-size:clamp(42px,13vw,64px)">${top.c.mode}</h2><p>${esc(top.c.name)} foi seu destaque: ${fmt(top.q)} ${esc(unit(top.c, top.q))}. Um ano forte teria umas ${fmt(top.c.goal)}.</p>`);
-  page('#ff6a45', INK, `<svg viewBox="0 0 400 400" aria-hidden="true">${firework(290, 90, 90, '#ffd23f', 18)}</svg>`, `<h2>Meu ${year}</h2><ul>${used.map(({c, q}) => `<li class="sum"><span>${esc(c.name)}</span><b>${fmt(q)}${c.decimal ? ' h' : ''}</b></li>`).join('')}</ul><p>Tira um print e manda pra galera.</p>`);
+  page('#ff6a45', INK, `<svg viewBox="0 0 400 400" aria-hidden="true">${firework(290, 90, 90, '#ffd23f', 18)}</svg>`, `<h2>Meu ${year}</h2><ul>${used.map(({c, q}) => `<li class="sum"><span>${esc(c.name)}</span><b>${fmt(q)}${c.each ? ' km' : c.decimal ? ' h' : ''}</b></li>`).join('')}</ul><p>Tira um print e manda pra galera.</p>`);
   return out;
 }
 function firework(x, y, r, color, n) {
@@ -359,7 +373,8 @@ $('bands').onclick = e => { const b = e.target.closest('.band'); if (b) openShee
 // An app left open over New Year moves on to the new year when it is looked at again.
 document.addEventListener('visibilitychange', () => {
   const y = new Date().getFullYear();
-  if (document.hidden || y === thisYear) return;
+  if (document.hidden) return;
+  if (y === thisYear) { draw(); return; }
   if (year === thisYear && !document.querySelector('dialog[open]')) year = y;
   thisYear = y; draw();
 });

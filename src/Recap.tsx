@@ -3,7 +3,7 @@ import { Modal, ScrollView, ScrollViewInstance, StyleSheet, Text, View } from 'r
 import { SvgXml } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BURST, SMALL_BURST, categoryArt } from './art';
-import { Data, INK, MONTHS, YELLOW, categories, daysCounted, entriesOf, fmt, monthlyRecords, total, unit } from './data';
+import { Data, INK, MONTHS, YELLOW, categories, daysCounted, entriesOf, dayMonth, fmt, monthlyRecords, runStats, total, unit } from './data';
 import { BODY, BOLD, Button, DISPLAY } from './ui';
 
 type Story = { key: string; bg: string; ink: string; art?: string; small?: boolean; body: ReactNode };
@@ -15,6 +15,19 @@ function buildStories(data: Data, year: number): Story[] {
 
   for (const { c, q, list } of used) {
     const ink = { color: c.ink };
+    const run = c.each ? runStats(list) : null;
+    if (run) {
+      const rows = [
+        ...(run.count > 1 ? [['Maior corrida', run.longest], ['Menor corrida', run.shortest]] as const : [['Sua corrida', run.longest]] as const).map(([k, e]) => [`${k}, ${dayMonth(e.date)}`, `${fmt(e.qty, 2)} km`]),
+        ...(run.count > 1 ? [['Média por corrida', `${fmt(run.average)} km`], [`Melhor mês, ${MONTHS[run.bestMonth].toLowerCase()}`, `${fmt(run.bestMonthKm)} km`]] : []),
+      ];
+      out.push({ key: c.id, bg: c.bg, ink: c.ink, art: categoryArt(c), small: true, body: <>
+        <Text adjustsFontSizeToFit numberOfLines={1} style={[s.num, fmt(q).length > 4 && s.numLong]}>{fmt(q)}</Text>
+        <Text style={s.h2}>km em {run.count} {run.count === 1 ? 'corrida' : 'corridas'}</Text>
+        <View style={s.list}>{rows.map(([k, v]) => <View key={k} style={s.sum}><Text style={s.runName}>{k}</Text><Text style={s.runValue}>{v}</Text></View>)}</View>
+      </> });
+      continue;
+    }
     out.push({ key: c.id, bg: c.bg, ink: c.ink, art: categoryArt(c), small: c.list, body: c.list ? <>
       <Text style={[s.num, ink]}>{fmt(q)}</Text>
       <Text style={[s.h2, ink]}>{q === 1 ? 'jogo zerado' : 'jogos zerados'}</Text>
@@ -55,7 +68,7 @@ function buildStories(data: Data, year: number): Story[] {
   out.push({ key: 'summary', bg: '#ff6a45', ink: INK, art: SMALL_BURST, small: true, body: <>
     <Text style={s.h2}>Meu {year}</Text>
     <View style={s.list}>{used.slice(0, 9).map(({ c, q }) => <View key={c.id} style={s.sum}>
-      <Text numberOfLines={1} style={s.sumName}>{c.name}</Text><Text style={s.sumValue}>{fmt(q)}{c.decimal ? ' h' : ''}</Text>
+      <Text numberOfLines={1} style={s.sumName}>{c.name}</Text><Text style={s.sumValue}>{fmt(q)}{c.each ? ' km' : c.decimal ? ' h' : ''}</Text>
     </View>)}</View>
     <Text style={s.p}>Tira um print e manda pra galera.</Text>
   </> });
@@ -105,6 +118,7 @@ const s = StyleSheet.create({
   list: { marginTop: 18 }, item: { fontFamily: BOLD, fontSize: 20, paddingVertical: 8, borderTopWidth: 2 },
   sum: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: 2, borderColor: INK, paddingVertical: 5 },
   sumName: { flex: 1, fontFamily: BOLD, fontSize: 20, color: INK }, sumValue: { fontFamily: DISPLAY, fontSize: 25, lineHeight: 34, color: INK },
+  runName: { flex: 1, fontFamily: BOLD, fontSize: 18, color: INK }, runValue: { fontFamily: DISPLAY, fontSize: 22, lineHeight: 32, color: INK },
   bars: { marginTop: 18, gap: 5 }, bar: { flexDirection: 'row', alignItems: 'center' }, barTrack: { flex: 1 },
   barLabel: { width: 40, fontFamily: BODY, fontSize: 15, color: INK }, barCount: { width: 38, textAlign: 'right', fontFamily: BODY, fontSize: 15, color: INK },
   progress: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', gap: 4 },
