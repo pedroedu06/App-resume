@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "Retrospectiva",
+    "slug": "retrospectiva-do-ano",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.pedroedu.retrospectiva",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#ffd23f",
+        "foregroundImage": "./assets/adaptive.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-font",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification.png",
+          "color": "#ff6a45"
+        }
+      ]
+    ],
+    "backgroundColor": "#ffd23f"
+  }
+}
